@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>⚗️ 元素記号ゲーム</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Hiragino Kaku Gothic ProN','ヒラギノ角ゴ ProN W3','メイリオ',Meiryo,sans-serif;background:#05051a;color:#fff;min-height:100vh;overflow-x:hidden;user-select:none}
+.screen{display:none;min-height:100vh;flex-direction:column;align-items:center;justify-content:center;padding:20px;position:relative;overflow:hidden}
+.screen.active{display:flex}
+
+/* ===== TITLE ===== */
+#s-title{background:radial-gradient(ellipse at 50% 40%,#0f0f45 0%,#05051a 70%)}
+.bg-floats{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.bgel{position:absolute;font-weight:900;color:rgba(100,160,255,.07);animation:floatUp linear infinite}
+@keyframes floatUp{0%{transform:translateY(110vh) rotate(0deg);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translateY(-15vh) rotate(360deg);opacity:0}}
+.game-logo{font-size:64px;margin-bottom:8px;animation:logoFloat 3s ease-in-out infinite}
+@keyframes logoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.game-title{font-size:52px;font-weight:900;text-align:center;background:linear-gradient(135deg,#4dd0ff 0%,#b07fff 50%,#ff7fc0 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:6px;letter-spacing:-1px}
+.game-subtitle{font-size:14px;color:rgba(200,200,255,.5);text-align:center;margin-bottom:32px;letter-spacing:3px}
+.demo-cells{display:flex;gap:10px;margin-bottom:36px;flex-wrap:wrap;justify-content:center}
+.demo-cell{background:linear-gradient(135deg,#10102e,#1a1a4a);border:2px solid rgba(100,130,255,.35);border-radius:10px;padding:10px 14px;text-align:center;min-width:62px;box-shadow:0 0 12px rgba(80,80,255,.2)}
+.demo-cell .sym{font-size:26px;font-weight:900;color:#4dd0ff;line-height:1}
+.demo-cell .nm{font-size:10px;color:rgba(255,255,255,.4);margin-top:2px}
+.game-credit{margin-top:16px;font-size:13px;color:rgba(255,255,255,.3)}
+
+/* ===== BUTTONS ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 36px;font-size:18px;font-weight:bold;border:none;border-radius:50px;cursor:pointer;transition:all .2s ease;font-family:inherit;letter-spacing:1px}
+.btn:active{transform:scale(.96)}
+.btn-primary{background:linear-gradient(135deg,#3535ff,#9535ff);color:#fff;box-shadow:0 0 28px rgba(80,50,255,.45),0 4px 15px rgba(0,0,0,.3)}
+.btn-primary:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 0 45px rgba(80,50,255,.75)}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-secondary{background:rgba(255,255,255,.08);color:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.18)}
+.btn-secondary:hover{background:rgba(255,255,255,.13)}
+.btn-sm{padding:8px 18px;font-size:14px}
+
+/* ===== SETUP ===== */
+#s-setup{background:radial-gradient(ellipse at top,#0d0d38 0%,#05051a 60%)}
+.screen-title{font-size:30px;font-weight:bold;color:#4dd0ff;margin-bottom:28px;text-align:center}
+.player-list{display:flex;flex-direction:column;gap:10px;width:100%;max-width:420px;margin-bottom:14px}
+.player-row{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:10px 14px;animation:slideIn .25s ease}
+@keyframes slideIn{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+.player-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.player-name-input{flex:1;background:transparent;border:none;outline:none;color:#fff;font-size:18px;font-family:inherit;min-width:0}
+.player-name-input::placeholder{color:rgba(255,255,255,.2)}
+.remove-btn{background:none;border:none;color:rgba(255,80,80,.45);font-size:22px;cursor:pointer;padding:4px;border-radius:50%;transition:color .2s;line-height:1;flex-shrink:0}
+.remove-btn:hover{color:rgba(255,80,80,1)}
+.add-player-btn{width:100%;max-width:420px;padding:12px;background:rgba(100,200,255,.04);border:2px dashed rgba(100,200,255,.2);border-radius:12px;color:rgba(100,200,255,.55);font-size:16px;cursor:pointer;font-family:inherit;transition:all .2s;margin-bottom:24px}
+.add-player-btn:hover{background:rgba(100,200,255,.09);border-color:rgba(100,200,255,.4);color:rgba(100,200,255,.9)}
+.setup-footer{display:flex;flex-direction:column;align-items:center;gap:12px}
+.player-count-hint{font-size:13px;color:rgba(255,255,255,.35)}
+
+/* ===== PREP ===== */
+#s-prep{background:#05051a}
+.prep-box{text-align:center;padding:30px 20px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.prep-avatar-icon{font-size:72px;animation:prepBounce .6s ease}
+@keyframes prepBounce{0%{transform:scale(.5)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+.prep-player-name{font-size:38px;font-weight:900}
+.prep-turn-label{font-size:20px;color:rgba(255,255,255,.55);margin-top:-8px}
+
+/* 順番インジケーター */
+.turn-order-bar{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:10px 16px;flex-wrap:wrap;justify-content:center}
+.turn-order-bar .to-label{font-size:12px;color:rgba(255,255,255,.35);width:100%;text-align:center;margin-bottom:4px}
+.to-chip{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:14px;font-weight:bold;transition:all .2s}
+.to-chip.current{transform:scale(1.15);box-shadow:0 0 12px rgba(255,255,255,.25)}
+.to-chip.next{opacity:.7}
+.to-chip.others{opacity:.3}
+.to-arrow{font-size:14px;color:rgba(255,255,255,.2)}
+
+.prep-skills-preview{font-size:14px;color:rgba(255,200,80,.7);background:rgba(255,200,80,.08);border:1px solid rgba(255,200,80,.2);border-radius:10px;padding:8px 16px}
+.prep-warning{font-size:13px;color:rgba(255,180,60,.55);background:rgba(255,180,60,.05);border:1px solid rgba(255,180,60,.15);border-radius:8px;padding:8px 16px;line-height:1.5}
+
+/* ===== GAME ===== */
+#s-game{padding:0;justify-content:flex-start;background:#07071e}
+.game-header{width:100%;background:rgba(0,0,0,.35);border-bottom:1px solid rgba(255,255,255,.07);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;flex-wrap:wrap}
+.round-badge{background:linear-gradient(135deg,#3535ff,#9535ff);border-radius:20px;padding:5px 16px;font-size:15px;font-weight:bold;white-space:nowrap}
+
+/* スコアチップ */
+.scores-mini{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.score-chip{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:4px 10px;font-size:12px;display:flex;align-items:center;gap:4px;white-space:nowrap;transition:all .3s}
+.score-chip.active{border-color:rgba(100,200,255,.6);background:rgba(100,200,255,.12);transform:scale(1.06);box-shadow:0 0 10px rgba(100,200,255,.2)}
+.score-chip .chip-arrow{font-size:10px;color:#4dd0ff}
+.chip-score{color:#ffd700;font-weight:bold}
+
+.game-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:18px;position:relative;width:100%}
+
+/* 次のプレイヤー表示 */
+.next-player-hint{font-size:12px;color:rgba(255,255,255,.3);text-align:center}
+.next-player-hint span{color:rgba(255,255,255,.55);font-weight:bold}
+
+.current-player-banner{text-align:center}
+.cp-label{font-size:13px;color:rgba(255,255,255,.45);margin-bottom:2px}
+.cp-name{font-size:30px;font-weight:900}
+
+.element-display{background:linear-gradient(135deg,#0d0d42,#1a1a5e);border:3px solid rgba(100,160,255,.5);border-radius:20px;padding:28px 50px;text-align:center;box-shadow:0 0 40px rgba(80,80,255,.3),inset 0 1px 0 rgba(255,255,255,.05);min-width:190px;position:relative;overflow:hidden}
+.element-display::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(100,150,255,.05) 0%,transparent 70%);animation:glowPulse 3s ease-in-out infinite}
+@keyframes glowPulse{0%,100%{opacity:.5}50%{opacity:1}}
+.el-number{font-size:11px;color:rgba(255,255,255,.35);position:absolute;top:8px;left:12px;z-index:1}
+.el-symbol{font-size:100px;font-weight:900;color:#4dd0ff;line-height:1;text-shadow:0 0 40px rgba(77,208,255,.65);position:relative;z-index:1}
+.el-diff{position:absolute;top:8px;right:10px;display:flex;gap:2px;z-index:1}
+.diff-star{font-size:12px}
+
+/* Timer */
+.timer-wrap{width:100%;max-width:380px}
+.timer-track{width:100%;height:8px;background:rgba(255,255,255,.09);border-radius:4px;overflow:hidden}
+.timer-bar{height:100%;border-radius:4px;transition:width .08s linear}
+.timer-text{text-align:right;font-size:13px;color:rgba(255,255,255,.45);margin-top:4px}
+
+/* Answer */
+.answer-wrap{width:100%;max-width:380px;display:flex;flex-direction:column;gap:9px}
+.double-badge{text-align:center}
+.double-badge span{background:linear-gradient(135deg,#ff9500,#ffd700);color:#000;font-weight:900;font-size:13px;padding:4px 14px;border-radius:20px;display:inline-block}
+.answer-input{width:100%;padding:15px 18px;background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.14);border-radius:14px;color:#fff;font-size:24px;font-family:inherit;outline:none;text-align:center;transition:border-color .2s,background .2s}
+.answer-input:focus{border-color:rgba(100,200,255,.5);background:rgba(100,200,255,.05)}
+.answer-input.error{border-color:rgba(255,70,70,.75)!important;animation:shake .3s ease}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.answer-hint{text-align:center;font-size:13px;color:rgba(255,180,60,.8);padding:4px 0}
+.submit-btn{width:100%;font-size:20px}
+
+/* Level bar */
+.level-wrap{width:100%;max-width:380px}
+.level-top{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px}
+.level-lbl{color:rgba(255,200,50,.8)}
+.level-nxt{color:rgba(255,255,255,.3)}
+.level-track{height:5px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
+.level-bar{height:100%;background:linear-gradient(90deg,#ff9500,#ffd700);border-radius:3px;transition:width .6s ease}
+
+/* Skills */
+.skills-panel{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:380px}
+.skill-btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 14px;background:rgba(255,200,50,.09);border:1px solid rgba(255,200,50,.28);border-radius:12px;color:#ffd700;cursor:pointer;font-family:inherit;font-size:11px;transition:all .2s;min-width:76px}
+.skill-btn:hover{background:rgba(255,200,50,.18);transform:translateY(-2px)}
+.skill-btn .si{font-size:22px}
+.skill-btn .sc{background:rgba(255,200,50,.25);border-radius:10px;padding:1px 6px;font-weight:bold;font-size:12px}
+
+/* Freeze overlay */
+.freeze-overlay{position:absolute;inset:0;background:rgba(20,100,200,.15);backdrop-filter:blur(4px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:20}
+.freeze-big{font-size:64px}
+.freeze-cd{font-size:80px;font-weight:900;color:#4dd0ff;text-shadow:0 0 30px rgba(77,208,255,.8);line-height:1;animation:cdPop .4s ease}
+@keyframes cdPop{0%{transform:scale(1.4)}100%{transform:scale(1)}}
+.freeze-lbl{font-size:22px;color:rgba(200,230,255,.9);font-weight:bold}
+
+/* ===== RESULT ===== */
+#s-result{background:#05051a}
+.result-box{text-align:center;padding:30px 20px;display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;max-width:440px}
+.result-icon{font-size:84px;animation:bounceIn .5s ease}
+@keyframes bounceIn{0%{transform:scale(.4);opacity:0}65%{transform:scale(1.2)}100%{transform:scale(1);opacity:1}}
+.result-title{font-size:38px;font-weight:900}
+.result-title.ok{color:#00e676}
+.result-title.ng{color:#ff5252}
+.result-element{font-size:20px;color:rgba(255,255,255,.55)}
+.result-pts{font-size:26px;font-weight:bold;color:#ffd700}
+.result-scores{width:100%;display:flex;flex-direction:column;gap:7px;margin-top:4px}
+.rs-row{display:flex;align-items:center;gap:10px;padding:8px 14px;background:rgba(255,255,255,.04);border-radius:10px}
+.rs-name{flex:1;font-size:16px}
+.rs-score{color:#ffd700;font-weight:bold;font-size:16px}
+.rs-lv{font-size:12px;color:rgba(255,255,255,.35)}
+
+/* 次プレイヤー予告（リザルト画面） */
+.next-up-box{background:rgba(100,200,255,.07);border:1px solid rgba(100,200,255,.2);border-radius:12px;padding:10px 20px;font-size:15px;color:rgba(200,230,255,.8);text-align:center}
+
+/* ===== LEVEL UP ===== */
+#s-levelup{background:radial-gradient(ellipse at center,#1a1040 0%,#05051a 70%)}
+.lu-anim{text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px;animation:luBounce .6s ease}
+@keyframes luBounce{0%{transform:scale(.5) translateY(30px);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+.lu-stars{font-size:44px}
+.lu-title{font-size:48px;font-weight:900;background:linear-gradient(135deg,#ffd700,#ff9500);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.lu-player{font-size:22px;color:rgba(255,255,255,.65)}
+.skill-card{background:linear-gradient(135deg,#2a1a60,#1a0a40);border:2px solid rgba(180,100,255,.5);border-radius:20px;padding:28px 30px;max-width:280px;text-align:center;box-shadow:0 0 40px rgba(150,80,255,.3)}
+.skill-card .si{font-size:54px;margin-bottom:10px}
+.skill-card .sname{font-size:22px;font-weight:bold;color:#c87fff;margin-bottom:6px}
+.skill-card .sdesc{font-size:14px;color:rgba(255,255,255,.55);line-height:1.5}
+
+/* ===== MODAL ===== */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;z-index:100;backdrop-filter:blur(5px)}
+.modal-box{background:linear-gradient(135deg,#0e0e38,#1c1c5e);border:1px solid rgba(100,130,255,.3);border-radius:20px;padding:28px;max-width:340px;width:92%;text-align:center}
+.modal-title{font-size:22px;font-weight:bold;color:#4dd0ff;margin-bottom:18px}
+.target-list{display:flex;flex-direction:column;gap:9px;margin-bottom:18px}
+.target-btn{padding:12px 18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:12px;color:#fff;font-size:17px;cursor:pointer;font-family:inherit;transition:all .2s;display:flex;align-items:center;gap:10px}
+.target-btn:hover{background:rgba(100,200,255,.1);border-color:rgba(100,200,255,.4)}
+
+/* ===== FINAL ===== */
+#s-final{background:radial-gradient(ellipse at top,#0d200d 0%,#05051a 65%)}
+.final-title{font-size:42px;font-weight:900;background:linear-gradient(135deg,#ffd700,#ff9500);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;text-align:center;margin-bottom:6px}
+.winner-banner{font-size:20px;color:rgba(255,255,255,.65);text-align:center;margin-bottom:26px}
+.ranking-list{width:100%;max-width:430px;display:flex;flex-direction:column;gap:9px;margin-bottom:28px}
+.rank-row{display:flex;align-items:center;gap:12px;padding:13px 18px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:14px}
+.rank-row.r1{background:linear-gradient(135deg,rgba(255,215,0,.14),rgba(255,165,0,.08));border-color:rgba(255,215,0,.28)}
+.rank-row.r2{background:linear-gradient(135deg,rgba(192,192,192,.09),rgba(150,150,150,.04));border-color:rgba(192,192,192,.2)}
+.rank-row.r3{background:linear-gradient(135deg,rgba(205,127,50,.1),rgba(150,90,30,.04));border-color:rgba(205,127,50,.2)}
+.rank-badge{font-size:28px;width:38px;text-align:center;flex-shrink:0}
+.rank-info{flex:1}
+.rank-name{font-size:18px;font-weight:bold}
+.rank-lv{font-size:12px;color:rgba(255,255,255,.38)}
+.rank-score{font-size:22px;font-weight:bold;color:#ffd700}
+
+/* ===== TOAST ===== */
+.toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:rgba(10,10,40,.92);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:11px 22px;font-size:15px;z-index:300;white-space:nowrap;animation:toastIn .3s ease,toastOut .3s ease 2.5s forwards;pointer-events:none}
+@keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(-8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+@keyframes toastOut{from{opacity:1}to{opacity:0}}
+
+/* ===== CONFETTI / FLOAT ===== */
+.confetti{position:fixed;border-radius:2px;animation:cfFall linear forwards;pointer-events:none;z-index:400}
+@keyframes cfFall{0%{transform:translateY(-20px) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+.float-text{position:fixed;font-size:30px;font-weight:900;pointer-events:none;animation:ftUp 1.4s ease forwards;z-index:350}
+@keyframes ftUp{0%{transform:translateY(0) scale(1);opacity:1}100%{transform:translateY(-80px) scale(.7);opacity:0}}
+
+@media(max-width:480px){.game-title{font-size:36px}.el-symbol{font-size:76px}}
+</style>
+</head>
+<body>
+
+<!-- TITLE -->
+<div id="s-title" class="screen active">
+  <div class="bg-floats" id="bg-floats"></div>
+  <div class="game-logo">⚗️</div>
+  <h1 class="game-title">元素記号ゲーム</h1>
+  <p class="game-subtitle">CHEMICAL SYMBOL QUIZ</p>
+  <div class="demo-cells">
+    <div class="demo-cell"><div class="sym">Fe</div><div class="nm">鉄</div></div>
+    <div class="demo-cell"><div class="sym">Au</div><div class="nm">金</div></div>
+    <div class="demo-cell"><div class="sym">Na</div><div class="nm">ナトリウム</div></div>
+    <div class="demo-cell"><div class="sym">Hg</div><div class="nm">水銀</div></div>
+    <div class="demo-cell"><div class="sym">Xe</div><div class="nm">キセノン</div></div>
+  </div>
+  <button class="btn btn-primary" onclick="showScreen('s-setup')" style="font-size:22px;padding:16px 48px">ゲーム開始 ▶</button>
+  <p class="game-credit" style="margin-top:12px">👥 2〜6人 ／ 🔄 交互に順番 ／ ⚡ スキルあり</p>
+</div>
+
+<!-- SETUP -->
+<div id="s-setup" class="screen">
+  <h2 class="screen-title">👥 プレイヤー登録</h2>
+  <div id="player-list" class="player-list"></div>
+  <button id="add-player-btn" class="add-player-btn" onclick="addPlayer()">＋ プレイヤーを追加（最大6人）</button>
+  <div class="setup-footer">
+    <p id="player-count-hint" class="player-count-hint">2人以上で開始できます</p>
+    <button id="start-btn" class="btn btn-primary" onclick="startGame()" disabled style="margin-top:6px">ゲームスタート！</button>
+    <button class="btn btn-secondary btn-sm" onclick="showScreen('s-title')" style="margin-top:4px">← タイトルへ</button>
+  </div>
+</div>
+
+<!-- PREP (デバイスを渡す画面) -->
+<div id="s-prep" class="screen">
+  <div class="prep-box">
+    <div class="prep-avatar-icon" id="prep-avatar">🧑</div>
+    <div class="prep-player-name" id="prep-name" style="color:#4dd0ff">—</div>
+    <div class="prep-turn-label">のターンです！</div>
+
+    <!-- 順番インジケーター -->
+    <div class="turn-order-bar" id="turn-order-bar">
+      <div class="to-label">🔄 プレイ順</div>
+    </div>
+
+    <div id="prep-skills-preview" class="prep-skills-preview">スキルなし</div>
+    <div class="prep-warning">⚠️ 他のプレイヤーは<strong>画面を見ないで</strong>ください</div>
+    <button class="btn btn-primary" onclick="revealQuestion()" style="font-size:22px;padding:18px 48px">準備OK！ 👁</button>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="s-game" class="screen" style="padding:0">
+  <div class="game-header">
+    <div id="round-badge" class="round-badge">Round 1/12</div>
+    <div id="scores-mini" class="scores-mini"></div>
+  </div>
+  <div class="game-main" id="game-main">
+    <div class="current-player-banner">
+      <div class="cp-label">解答者</div>
+      <div class="cp-name" id="cp-name">—</div>
+    </div>
+    <div id="element-display" class="element-display">
+      <span class="el-number" id="el-num"></span>
+      <div class="el-symbol" id="el-sym">?</div>
+      <div class="el-diff" id="el-diff"></div>
+    </div>
+    <div class="level-wrap">
+      <div class="level-top">
+        <span class="level-lbl" id="lv-lbl">Lv.1</span>
+        <span class="level-nxt" id="lv-nxt"></span>
+      </div>
+      <div class="level-track"><div class="level-bar" id="lv-bar" style="width:0%"></div></div>
+    </div>
+    <div class="timer-wrap">
+      <div class="timer-track"><div class="timer-bar" id="timer-bar" style="width:100%"></div></div>
+      <div class="timer-text" id="timer-text">15秒</div>
+    </div>
+    <div class="answer-wrap">
+      <div id="double-badge" class="double-badge" style="display:none">
+        <span>⚡ ダブルポイント発動中！</span>
+      </div>
+      <input type="text" id="answer-input" class="answer-input"
+             placeholder="日本語で入力（ローマ字NG）"
+             oninput="handleInput(event)"
+             onkeydown="if(event.key==='Enter')submitAnswer()">
+      <div id="answer-hint" class="answer-hint" style="display:none"></div>
+      <button id="submit-btn" class="btn btn-primary submit-btn" onclick="submitAnswer()">答える ✓</button>
+    </div>
+    <div id="skills-panel" class="skills-panel"></div>
+    <div id="freeze-overlay" class="freeze-overlay" style="display:none">
+      <div class="freeze-big">🥶</div>
+      <div class="freeze-cd" id="freeze-cd">5</div>
+      <div class="freeze-lbl">フリーズ中！！</div>
+    </div>
+  </div>
+</div>
+
+<!-- RESULT -->
+<div id="s-result" class="screen">
+  <div class="result-box">
+    <div class="result-icon" id="res-icon">❓</div>
+    <div class="result-title" id="res-title">—</div>
+    <div class="result-element" id="res-el">—</div>
+    <div class="result-pts" id="res-pts"></div>
+    <div class="result-scores" id="res-scores"></div>
+    <div id="next-up-box" class="next-up-box" style="display:none"></div>
+    <button class="btn btn-primary" onclick="proceedNext()" style="margin-top:10px">次のラウンドへ →</button>
+  </div>
+</div>
+
+<!-- LEVEL UP -->
+<div id="s-levelup" class="screen">
+  <div class="lu-anim">
+    <div class="lu-stars">⭐⭐⭐</div>
+    <div class="lu-title">LEVEL UP!</div>
+    <div class="lu-player" id="lu-player"></div>
+    <div class="skill-card">
+      <div id="lu-skill-icon" class="si">⚡</div>
+      <div id="lu-skill-name" class="sname"></div>
+      <div id="lu-skill-desc" class="sdesc"></div>
+    </div>
+    <button class="btn btn-primary" onclick="continueLevelup()">やった！続ける →</button>
+  </div>
+</div>
+
+<!-- FINAL -->
+<div id="s-final" class="screen">
+  <div class="final-title">🏆 ゲーム終了！</div>
+  <div id="winner-banner" class="winner-banner"></div>
+  <div id="ranking-list" class="ranking-list"></div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+    <button class="btn btn-primary" onclick="location.reload()">もう一度プレイ 🔄</button>
+  </div>
+</div>
+
+<!-- FREEZE MODAL -->
+<div id="modal-freeze" class="modal-bg" style="display:none" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box">
+    <div class="modal-title">🥶 ターゲットを選択</div>
+    <div id="target-list" class="target-list"></div>
+    <button class="btn btn-secondary btn-sm" onclick="closeModal()">キャンセル</button>
+  </div>
+</div>
+
+<script>
+// ==================== ELEMENTS ====================
+const ELEMENTS = [
+  {symbol:'H',  number:1,  name:'水素',       kana:'すいそ',       difficulty:1},
+  {symbol:'He', number:2,  name:'ヘリウム',    kana:'へりうむ',     difficulty:1},
+  {symbol:'C',  number:6,  name:'炭素',        kana:'たんそ',       difficulty:1},
+  {symbol:'N',  number:7,  name:'窒素',        kana:'ちっそ',       difficulty:1},
+  {symbol:'O',  number:8,  name:'酸素',        kana:'さんそ',       difficulty:1},
+  {symbol:'Ne', number:10, name:'ネオン',       kana:'ねおん',       difficulty:1},
+  {symbol:'P',  number:15, name:'リン',        kana:'りん',         difficulty:1},
+  {symbol:'Ca', number:20, name:'カルシウム',   kana:'かるしうむ',   difficulty:1},
+  {symbol:'Fe', number:26, name:'鉄',          kana:'てつ',         difficulty:1},
+  {symbol:'Cu', number:29, name:'銅',          kana:'どう',         difficulty:1},
+  {symbol:'Ag', number:47, name:'銀',          kana:'ぎん',         difficulty:1},
+  {symbol:'Au', number:79, name:'金',          kana:'きん',         difficulty:1},
+  {symbol:'Li', number:3,  name:'リチウム',    kana:'りちうむ',     difficulty:2},
+  {symbol:'B',  number:5,  name:'ホウ素',      kana:'ほうそ',       difficulty:2},
+  {symbol:'F',  number:9,  name:'フッ素',      kana:'ふっそ',       difficulty:2},
+  {symbol:'Na', number:11, name:'ナトリウム',   kana:'なとりうむ',   difficulty:2},
+  {symbol:'Mg', number:12, name:'マグネシウム', kana:'まぐねしうむ', difficulty:2},
+  {symbol:'Al', number:13, name:'アルミニウム', kana:'あるみにうむ', difficulty:2},
+  {symbol:'Si', number:14, name:'ケイ素',      kana:'けいそ',       difficulty:2},
+  {symbol:'S',  number:16, name:'硫黄',        kana:'いおう',       difficulty:2},
+  {symbol:'Cl', number:17, name:'塩素',        kana:'えんそ',       difficulty:2},
+  {symbol:'Ar', number:18, name:'アルゴン',    kana:'あるごん',     difficulty:2},
+  {symbol:'K',  number:19, name:'カリウム',    kana:'かりうむ',     difficulty:2},
+  {symbol:'Mn', number:25, name:'マンガン',    kana:'まんがん',     difficulty:2},
+  {symbol:'Co', number:27, name:'コバルト',    kana:'こばると',     difficulty:2},
+  {symbol:'Ni', number:28, name:'ニッケル',    kana:'にっける',     difficulty:2},
+  {symbol:'Zn', number:30, name:'亜鉛',        kana:'あえん',       difficulty:2},
+  {symbol:'Sn', number:50, name:'スズ',        kana:'すず',         difficulty:2},
+  {symbol:'I',  number:53, name:'ヨウ素',      kana:'ようそ',       difficulty:2},
+  {symbol:'Ba', number:56, name:'バリウム',    kana:'ばりうむ',     difficulty:2},
+  {symbol:'Hg', number:80, name:'水銀',        kana:'すいぎん',     difficulty:2},
+  {symbol:'Pb', number:82, name:'鉛',          kana:'なまり',       difficulty:2},
+  {symbol:'Cr', number:24, name:'クロム',      kana:'くろむ',       difficulty:2},
+  {symbol:'Ti', number:22, name:'チタン',      kana:'ちたん',       difficulty:2},
+  {symbol:'Pt', number:78, name:'白金',        kana:'はっきん',     difficulty:2},
+  {symbol:'Be', number:4,  name:'ベリリウム',  kana:'べりりうむ',   difficulty:3},
+  {symbol:'Br', number:35, name:'臭素',        kana:'しゅうそ',     difficulty:3},
+  {symbol:'Kr', number:36, name:'クリプトン',  kana:'くりぷとん',   difficulty:3},
+  {symbol:'Xe', number:54, name:'キセノン',    kana:'きせのん',     difficulty:3},
+  {symbol:'Cs', number:55, name:'セシウム',    kana:'せしうむ',     difficulty:3},
+  {symbol:'V',  number:23, name:'バナジウム',  kana:'ばなじうむ',   difficulty:3},
+  {symbol:'As', number:33, name:'ヒ素',        kana:'ひそ',         difficulty:3},
+  {symbol:'Se', number:34, name:'セレン',      kana:'せれん',       difficulty:3},
+  {symbol:'Mo', number:42, name:'モリブデン',  kana:'もりぶでん',   difficulty:3},
+  {symbol:'Pd', number:46, name:'パラジウム',  kana:'ぱらじうむ',   difficulty:3},
+  {symbol:'Cd', number:48, name:'カドミウム',  kana:'かどみうむ',   difficulty:3},
+  {symbol:'Sb', number:51, name:'アンチモン',  kana:'あんちもん',   difficulty:3},
+  {symbol:'W',  number:74, name:'タングステン',kana:'たんぐすてん', difficulty:3},
+  {symbol:'Rn', number:86, name:'ラドン',      kana:'らどん',       difficulty:3},
+  {symbol:'Ra', number:88, name:'ラジウム',    kana:'らじうむ',     difficulty:3},
+  {symbol:'U',  number:92, name:'ウラン',      kana:'うらん',       difficulty:3},
+  {symbol:'Ge', number:32, name:'ゲルマニウム',kana:'げるまにうむ', difficulty:3},
+  {symbol:'Rb', number:37, name:'ルビジウム',  kana:'るびじうむ',   difficulty:3},
+  {symbol:'Sr', number:38, name:'ストロンチウム',kana:'すとろんちうむ',difficulty:3},
+  {symbol:'Nb', number:41, name:'ニオブ',      kana:'におぶ',       difficulty:3},
+  {symbol:'In', number:49, name:'インジウム',  kana:'いんじうむ',   difficulty:3},
+];
+
+const SKILL_DEFS = {
+  freeze:       {name:'フリーズ',         icon:'🥶', desc:'指定した相手を次のターンで5秒間答えられなくする'},
+  extraRound:   {name:'エクストララウンド',icon:'⏰', desc:'ゲームのラウンド数を1回増やす'},
+  doublePoints: {name:'ダブルポイント',   icon:'⚡', desc:'次の正解でポイントが2倍になる'},
+};
+const SKILL_KEYS = ['freeze','extraRound','doublePoints'];
+const LEVEL_THRESHOLDS = [0, 60, 160, 300, 480, 700];
+const MAX_LEVEL = LEVEL_THRESHOLDS.length;
+const POINTS_BY_DIFF = {1:10, 2:20, 3:30};
+const TIMER_SEC = 15;
+const FREEZE_SEC = 5;
+
+const PLAYER_COLORS = [
+  {main:'#4488ff',dark:'#102266'},
+  {main:'#ff4455',dark:'#661122'},
+  {main:'#44cc55',dark:'#116622'},
+  {main:'#ffcc00',dark:'#886600'},
+  {main:'#cc44ff',dark:'#661188'},
+  {main:'#44ffcc',dark:'#116655'},
+];
+const AVATARS = ['🧑','👩','🧑‍🔬','👩‍🔬','🧑‍🚀','👩‍🚀'];
+
+// ==================== STATE ====================
+let G = {
+  players: [],
+  currentRound: 0,    // 現在のラウンド番号 (1始まり)
+  totalRounds: 12,
+  turnIndex: 0,       // 交互に増やすインデックス (players配列の位置)
+  currentPlayerIdx: 0,
+  currentElement: null,
+  usedSymbols: [],
+  timerInterval: null,
+  freezeInterval: null,
+  timeLeft: TIMER_SEC,
+  pendingLevelUps: [],
+  currentDoubleActive: false,
+};
+
+// ==================== UTILS ====================
+function toKatakana(str){
+  return str.replace(/[\u3041-\u3096]/g,ch=>String.fromCharCode(ch.charCodeAt(0)+0x60));
+}
+function norm(s){ return s.trim().replace(/[\s　]+/g,''); }
+
+function checkAnswer(input, el){
+  if(/[a-zA-Z]/.test(input)) return 'roman';
+  const inp = norm(input);
+  if(!inp) return 'empty';
+  const inpK = toKatakana(inp);
+  const cands = [el.name, el.kana, toKatakana(el.kana)].map(norm);
+  for(const c of cands){
+    if(inp===c || inpK===toKatakana(c)) return 'correct';
+  }
+  return 'wrong';
+}
+
+function getLevel(score){
+  let lv=1;
+  for(let i=1;i<LEVEL_THRESHOLDS.length;i++){
+    if(score>=LEVEL_THRESHOLDS[i]) lv=i+1; else break;
+  }
+  return Math.min(lv, MAX_LEVEL);
+}
+function getLevelProgress(score){
+  const lv=getLevel(score);
+  if(lv>=MAX_LEVEL) return 1;
+  const lo=LEVEL_THRESHOLDS[lv-1], hi=LEVEL_THRESHOLDS[lv];
+  return (score-lo)/(hi-lo);
+}
+function getNextLevelPts(score){
+  const lv=getLevel(score);
+  if(lv>=MAX_LEVEL) return null;
+  return LEVEL_THRESHOLDS[lv]-score;
+}
+
+function pickElement(player){
+  const lv = getLevel(player.score);
+  const weights = lv===1?[10,0,0]:lv===2?[6,4,0]:lv===3?[4,5,1]:lv===4?[2,5,3]:[1,3,6];
+  let pool = ELEMENTS.filter(e=>!G.usedSymbols.includes(e.symbol));
+  if(pool.length===0){ G.usedSymbols=[]; pool=ELEMENTS; }
+  const weighted=[];
+  for(const el of pool){ const w=weights[el.difficulty-1]||0; for(let i=0;i<w;i++) weighted.push(el); }
+  const chosen = weighted.length>0 ? weighted[Math.floor(Math.random()*weighted.length)] : pool[Math.floor(Math.random()*pool.length)];
+  G.usedSymbols.push(chosen.symbol);
+  return chosen;
+}
+
+function rand(n){ return Math.floor(Math.random()*n); }
+function randFrom(arr){ return arr[rand(arr.length)]; }
+
+// 次のプレイヤーのインデックスを返す
+function getNextPlayerIdx(currentTurnIdx){
+  return (currentTurnIdx + 1) % G.players.length;
+}
+
+// ==================== SCREENS ====================
+function showScreen(id){
+  stopTimer();
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ==================== TITLE BG ====================
+(function(){
+  const syms=['H','He','Li','C','N','O','Na','Fe','Cu','Au','Ag','Cl','Br','Kr','Xe','Pt','Hg','Pb','Mg','Al'];
+  const bg=document.getElementById('bg-floats');
+  for(let i=0;i<18;i++){
+    const el=document.createElement('div');
+    el.className='bgel';
+    el.textContent=randFrom(syms);
+    el.style.cssText=`left:${rand(100)}%;bottom:-5%;font-size:${18+rand(20)}px;animation-duration:${8+rand(12)}s;animation-delay:${rand(10)}s`;
+    bg.appendChild(el);
+  }
+})();
+
+// ==================== SETUP ====================
+function renderSetup(){
+  const list=document.getElementById('player-list');
+  list.innerHTML='';
+  G.players.forEach((p,i)=>{
+    const row=document.createElement('div');
+    row.className='player-row';
+    const c=PLAYER_COLORS[i]||PLAYER_COLORS[0];
+    row.innerHTML=`
+      <div class="player-avatar" style="background:${c.dark};border:2px solid ${c.main}">${p.avatar}</div>
+      <input class="player-name-input" maxlength="10" placeholder="プレイヤー${i+1}の名前" value="${p.name}"
+             oninput="G.players[${i}].name=this.value;updateStartBtn()">
+      ${G.players.length>2?`<button class="remove-btn" onclick="removePlayer(${i})">✕</button>`:''}
+    `;
+    list.appendChild(row);
+  });
+  document.getElementById('add-player-btn').style.display=G.players.length>=6?'none':'block';
+  updateStartBtn();
+}
+
+function addPlayer(){
+  if(G.players.length>=6) return;
+  const i=G.players.length;
+  G.players.push({name:'',score:0,skills:{freeze:0,extraRound:0,doublePoints:0},frozen:false,doubleActive:false,color:PLAYER_COLORS[i]||PLAYER_COLORS[0],avatar:AVATARS[i]||'🧑',correctCount:0});
+  renderSetup();
+}
+
+function removePlayer(idx){
+  G.players.splice(idx,1);
+  G.players.forEach((p,i)=>{p.color=PLAYER_COLORS[i];p.avatar=AVATARS[i];});
+  renderSetup();
+}
+
+function updateStartBtn(){
+  const valid=G.players.filter(p=>p.name.trim().length>0);
+  document.getElementById('start-btn').disabled=valid.length<2;
+  document.getElementById('player-count-hint').textContent=
+    valid.length<2?'2人以上で開始できます':`${valid.length}人で開始 (順番通りに進みます)`;
+}
+
+// 初期2人
+G.players=[
+  {name:'',score:0,skills:{freeze:0,extraRound:0,doublePoints:0},frozen:false,doubleActive:false,color:PLAYER_COLORS[0],avatar:AVATARS[0],correctCount:0},
+  {name:'',score:0,skills:{freeze:0,extraRound:0,doublePoints:0},frozen:false,doubleActive:false,color:PLAYER_COLORS[1],avatar:AVATARS[1],correctCount:0},
+];
+renderSetup();
+
+function startGame(){
+  G.players=G.players.filter(p=>p.name.trim().length>0);
+  if(G.players.length<2) return;
+  // リセット
+  G.currentRound=0;
+  G.totalRounds=12;
+  G.turnIndex=0;          // ← 最初のプレイヤーから開始
+  G.usedSymbols=[];
+  G.pendingLevelUps=[];
+  G.players.forEach(p=>{p.score=0;p.skills={freeze:0,extraRound:0,doublePoints:0};p.frozen=false;p.doubleActive=false;p.correctCount=0;});
+  nextRound();
+}
+
+// ==================== GAME LOOP ====================
+function nextRound(){
+  G.currentRound++;
+  if(G.currentRound>G.totalRounds){
+    showFinal();
+    return;
+  }
+
+  // ▼▼▼ 交互に順番で選ぶ（ここがランダムから変更した核心部分）▼▼▼
+  G.currentPlayerIdx = G.turnIndex % G.players.length;
+  G.turnIndex++;
+  // ▲▲▲
+
+  const p = G.players[G.currentPlayerIdx];
+  G.currentElement = pickElement(p);
+  G.currentDoubleActive = p.doubleActive;
+
+  showPrepScreen();
+}
+
+// ==================== PREP ====================
+function showPrepScreen(){
+  const p = G.players[G.currentPlayerIdx];
+  document.getElementById('prep-avatar').textContent = p.avatar;
+  document.getElementById('prep-name').textContent = p.name;
+  document.getElementById('prep-name').style.color = p.color.main;
+
+  // 順番インジケーター描画
+  renderTurnOrderBar();
+
+  // スキル表示
+  const parts=[];
+  if(p.skills.freeze>0) parts.push(`🥶×${p.skills.freeze}`);
+  if(p.skills.extraRound>0) parts.push(`⏰×${p.skills.extraRound}`);
+  if(p.skills.doublePoints>0) parts.push(`⚡×${p.skills.doublePoints}`);
+  if(p.doubleActive) parts.push('⚡発動中');
+  document.getElementById('prep-skills-preview').textContent=
+    parts.length?'所持スキル: '+parts.join(' '):'スキルなし';
+
+  showScreen('s-prep');
+}
+
+function renderTurnOrderBar(){
+  const bar = document.getElementById('turn-order-bar');
+  // ラベル以外を削除
+  while(bar.children.length>1) bar.removeChild(bar.lastChild);
+
+  const n = G.players.length;
+  // 現在・次・その後の3人分を表示（全員分表示）
+  for(let offset=0; offset<n; offset++){
+    const idx = (G.currentPlayerIdx + offset) % n;
+    const pl = G.players[idx];
+    const chip = document.createElement('div');
+    chip.className = 'to-chip ' + (offset===0?'current':offset===1?'next':'others');
+    chip.style.background = offset===0 ? pl.color.dark+'cc' : 'transparent';
+    chip.style.border = `1px solid ${offset===0?pl.color.main:offset===1?pl.color.main+'55':'transparent'}`;
+    chip.innerHTML = `<span>${pl.avatar}</span><span style="color:${pl.color.main}">${pl.name}</span>`;
+    bar.appendChild(chip);
+
+    if(offset < n-1){
+      const arrow=document.createElement('div');
+      arrow.className='to-arrow';
+      arrow.textContent='→';
+      bar.appendChild(arrow);
+    }
+  }
+}
+
+function revealQuestion(){
+  showScreen('s-game');
+  renderGameUI();
+}
+
+// ==================== GAME UI ====================
+function renderGameUI(){
+  const p = G.players[G.currentPlayerIdx];
+  const el = G.currentElement;
+
+  document.getElementById('round-badge').textContent = `Round ${G.currentRound} / ${G.totalRounds}`;
+  renderScoresMini();
+
+  document.getElementById('cp-name').textContent = p.name;
+  document.getElementById('cp-name').style.color = p.color.main;
+
+  document.getElementById('el-num').textContent = el.number;
+  document.getElementById('el-sym').textContent = el.symbol;
+  const stars=[...('★'.repeat(el.difficulty)+'☆'.repeat(3-el.difficulty))];
+  document.getElementById('el-diff').innerHTML=stars.map((s,i)=>`<span class="diff-star" style="color:${i<el.difficulty?'#ffd700':'rgba(255,255,255,.15)'}">${s}</span>`).join('');
+
+  renderLevelBar(p);
+
+  document.getElementById('double-badge').style.display = G.currentDoubleActive?'block':'none';
+
+  const inp = document.getElementById('answer-input');
+  inp.value='';
+  inp.className='answer-input';
+  inp.disabled=false;
+  document.getElementById('answer-hint').style.display='none';
+  document.getElementById('submit-btn').disabled=false;
+
+  renderSkillsPanel(p);
+
+  if(p.frozen){
+    p.frozen=false;
+    startFreezeCountdown();
+  } else {
+    document.getElementById('freeze-overlay').style.display='none';
+    startTimer();
+    inp.focus();
+  }
+}
+
+function renderLevelBar(p){
+  const lv=getLevel(p.score);
+  const prog=getLevelProgress(p.score);
+  const nxt=getNextLevelPts(p.score);
+  document.getElementById('lv-lbl').textContent=`Lv.${lv}`;
+  document.getElementById('lv-nxt').textContent=nxt!==null?`次のLvまで ${nxt}pt`:'MAX LEVEL ✨';
+  document.getElementById('lv-bar').style.width=(prog*100)+'%';
+}
+
+function renderScoresMini(){
+  const c=document.getElementById('scores-mini');
+  c.innerHTML='';
+  G.players.forEach((p,i)=>{
+    const chip=document.createElement('div');
+    chip.className='score-chip'+(i===G.currentPlayerIdx?' active':'');
+    chip.innerHTML=`${i===G.currentPlayerIdx?'<span class="chip-arrow">▶</span>':''}<span>${p.avatar}</span><span>${p.name}</span><span class="chip-score">${p.score}pt</span>`;
+    c.appendChild(chip);
+  });
+}
+
+function renderSkillsPanel(p){
+  const panel=document.getElementById('skills-panel');
+  panel.innerHTML='';
+  SKILL_KEYS.forEach(key=>{
+    if(p.skills[key]<=0) return;
+    const def=SKILL_DEFS[key];
+    const btn=document.createElement('button');
+    btn.className='skill-btn';
+    btn.innerHTML=`<div class="si">${def.icon}</div><div>${def.name}</div><div class="sc">×${p.skills[key]}</div>`;
+    btn.onclick=()=>useSkill(key);
+    panel.appendChild(btn);
+  });
+}
+
+// ==================== TIMER ====================
+function startTimer(){
+  G.timeLeft=TIMER_SEC;
+  updateTimerUI();
+  G.timerInterval=setInterval(()=>{
+    G.timeLeft-=0.1;
+    if(G.timeLeft<=0){ G.timeLeft=0; updateTimerUI(); stopTimer(); autoSubmit(); }
+    else updateTimerUI();
+  },100);
+}
+function stopTimer(){
+  if(G.timerInterval){ clearInterval(G.timerInterval); G.timerInterval=null; }
+}
+function updateTimerUI(){
+  const pct=(G.timeLeft/TIMER_SEC)*100;
+  const bar=document.getElementById('timer-bar');
+  if(!bar) return;
+  bar.style.width=pct+'%';
+  bar.style.background=G.timeLeft>8?'linear-gradient(90deg,#00e676,#ffea00)':G.timeLeft>4?'linear-gradient(90deg,#ffea00,#ff6d00)':'linear-gradient(90deg,#ff3d00,#ff0000)';
+  const txt=document.getElementById('timer-text');
+  if(txt) txt.textContent=Math.ceil(G.timeLeft)+'秒';
+}
+function autoSubmit(){
+  document.getElementById('answer-input').disabled=true;
+  document.getElementById('submit-btn').disabled=true;
+  processResult('wrong',0);
+}
+
+// ==================== FREEZE ====================
+function startFreezeCountdown(){
+  const ov=document.getElementById('freeze-overlay');
+  ov.style.display='flex';
+  document.getElementById('answer-input').disabled=true;
+  document.getElementById('submit-btn').disabled=true;
+  let cd=FREEZE_SEC;
+  document.getElementById('freeze-cd').textContent=cd;
+  G.freezeInterval=setInterval(()=>{
+    cd--;
+    const cdEl=document.getElementById('freeze-cd');
+    if(cdEl) cdEl.textContent=cd;
+    if(cd<=0){
+      clearInterval(G.freezeInterval);
+      ov.style.display='none';
+      document.getElementById('answer-input').disabled=false;
+      document.getElementById('submit-btn').disabled=false;
+      startTimer();
+      document.getElementById('answer-input').focus();
+    }
+  },1000);
+}
+
+// ==================== ANSWER ====================
+function handleInput(e){
+  const val=e.target.value;
+  const hint=document.getElementById('answer-hint');
+  if(/[a-zA-Z]/.test(val)){
+    hint.textContent='⚠️ ローマ字は使えません！ひらがな・カタカナ・漢字で入力してください';
+    hint.style.display='block';
+    e.target.classList.add('error');
+    setTimeout(()=>e.target.classList.remove('error'),400);
+  } else { hint.style.display='none'; }
+}
+
+function submitAnswer(){
+  if(document.getElementById('submit-btn').disabled) return;
+  const input=document.getElementById('answer-input').value;
+  const result=checkAnswer(input, G.currentElement);
+  if(result==='roman'){
+    showToast('❌ ローマ字は使えません！');
+    const inp=document.getElementById('answer-input');
+    inp.classList.add('error');
+    setTimeout(()=>inp.classList.remove('error'),400);
+    return;
+  }
+  if(result==='empty'){ showToast('答えを入力してください！'); return; }
+  stopTimer();
+  document.getElementById('answer-input').disabled=true;
+  document.getElementById('submit-btn').disabled=true;
+  if(result==='correct'){
+    const p=G.players[G.currentPlayerIdx];
+    let pts=POINTS_BY_DIFF[G.currentElement.difficulty];
+    if(G.currentDoubleActive){ pts*=2; p.doubleActive=false; G.currentDoubleActive=false; }
+    spawnFloatText('+'+pts+'pt','#ffd700');
+    spawnParticles();
+    processResult('correct',pts);
+  } else {
+    spawnFloatText('✕','#ff5252');
+    processResult('wrong',0);
+  }
+}
+
+// ==================== RESULT ====================
+function processResult(outcome, pts){
+  const p=G.players[G.currentPlayerIdx];
+  const el=G.currentElement;
+  const prevLv=getLevel(p.score);
+  if(outcome==='correct'){ p.score+=pts; p.correctCount++; }
+  const newLv=getLevel(p.score);
+
+  if(newLv>prevLv){
+    const sk=randFrom(SKILL_KEYS);
+    p.skills[sk]++;
+    G.pendingLevelUps.push({playerIdx:G.currentPlayerIdx, level:newLv, skill:sk});
+  }
+
+  showScreen('s-result');
+  document.getElementById('res-icon').textContent=outcome==='correct'?'🎉':'💥';
+  const title=document.getElementById('res-title');
+  title.textContent=outcome==='correct'?'正解！':'不正解…';
+  title.className='result-title '+(outcome==='correct'?'ok':'ng');
+  document.getElementById('res-el').textContent=`${el.symbol} ＝ ${el.name}（${el.kana}）`;
+  document.getElementById('res-pts').textContent=outcome==='correct'?`＋${pts}pt 獲得！`:'';
+
+  // スコア一覧
+  const sorted=[...G.players].sort((a,b)=>b.score-a.score);
+  document.getElementById('res-scores').innerHTML=sorted.map((pl)=>`
+    <div class="rs-row" style="border-left:3px solid ${pl.color.main}">
+      <span style="font-size:18px">${pl.avatar}</span>
+      <span class="rs-name" style="color:${pl.color.main}">${pl.name}</span>
+      <span class="rs-lv">Lv.${getLevel(pl.score)}</span>
+      <span class="rs-score">${pl.score}pt</span>
+    </div>`).join('');
+
+  // 次プレイヤー予告（最終ラウンドでなければ）
+  const nextBox=document.getElementById('next-up-box');
+  if(G.currentRound<G.totalRounds){
+    const nextIdx = G.turnIndex % G.players.length;
+    const nextPl = G.players[nextIdx];
+    nextBox.style.display='block';
+    nextBox.innerHTML=`次のターン：${nextPl.avatar} <strong style="color:${nextPl.color.main}">${nextPl.name}</strong>`;
+  } else {
+    nextBox.style.display='none';
+  }
+}
+
+function proceedNext(){
+  if(G.pendingLevelUps.length>0){
+    showLevelUp(G.pendingLevelUps.shift());
+  } else {
+    nextRound();
+  }
+}
+
+// ==================== LEVEL UP ====================
+function showLevelUp(lu){
+  const p=G.players[lu.playerIdx];
+  const def=SKILL_DEFS[lu.skill];
+  document.getElementById('lu-player').textContent=`${p.avatar} ${p.name} が Lv.${lu.level} に！`;
+  document.getElementById('lu-player').style.color=p.color.main;
+  document.getElementById('lu-skill-icon').textContent=def.icon;
+  document.getElementById('lu-skill-name').textContent=def.name;
+  document.getElementById('lu-skill-desc').textContent=def.desc;
+  showScreen('s-levelup');
+  spawnConfetti();
+}
+function continueLevelup(){
+  if(G.pendingLevelUps.length>0) showLevelUp(G.pendingLevelUps.shift());
+  else nextRound();
+}
+
+// ==================== SKILLS ====================
+function useSkill(key){
+  const p=G.players[G.currentPlayerIdx];
+  if(p.skills[key]<=0) return;
+  if(key==='freeze') openFreezeModal();
+  else if(key==='extraRound'){
+    G.totalRounds++;
+    p.skills.extraRound--;
+    document.getElementById('round-badge').textContent=`Round ${G.currentRound} / ${G.totalRounds}`;
+    renderSkillsPanel(p);
+    showToast(`⏰ ラウンドが増えて計 ${G.totalRounds} ラウンドに！`);
+  } else if(key==='doublePoints'){
+    p.skills.doublePoints--;
+    p.doubleActive=true;
+    G.currentDoubleActive=true;
+    document.getElementById('double-badge').style.display='block';
+    renderSkillsPanel(p);
+    showToast('⚡ ダブルポイント発動！次の正解が2倍！');
+  }
+}
+function openFreezeModal(){
+  const list=document.getElementById('target-list');
+  list.innerHTML='';
+  G.players.forEach((pl,i)=>{
+    if(i===G.currentPlayerIdx) return;
+    const btn=document.createElement('button');
+    btn.className='target-btn';
+    btn.innerHTML=`<span style="font-size:20px">${pl.avatar}</span><span style="color:${pl.color.main};font-weight:bold">${pl.name}</span>${pl.frozen?'<span style="font-size:12px;color:#4dd0ff">（フリーズ済）</span>':''}`;
+    btn.onclick=()=>applyFreeze(i);
+    list.appendChild(btn);
+  });
+  document.getElementById('modal-freeze').style.display='flex';
+}
+function applyFreeze(targetIdx){
+  const p=G.players[G.currentPlayerIdx];
+  G.players[targetIdx].frozen=true;
+  p.skills.freeze--;
+  closeModal();
+  renderSkillsPanel(p);
+  showToast(`🥶 ${G.players[targetIdx].name} をフリーズした！`);
+}
+function closeModal(){
+  document.getElementById('modal-freeze').style.display='none';
+}
+
+// ==================== FINAL ====================
+function showFinal(){
+  showScreen('s-final');
+  const sorted=[...G.players].sort((a,b)=>b.score-a.score);
+  document.getElementById('winner-banner').innerHTML=`🥇 優勝：${sorted[0].avatar} <strong style="color:${sorted[0].color.main}">${sorted[0].name}</strong>！おめでとう！🎉`;
+  const MEDALS=['🥇','🥈','🥉','4️⃣','5️⃣','6️⃣'];
+  document.getElementById('ranking-list').innerHTML=sorted.map((p,i)=>`
+    <div class="rank-row r${i+1}">
+      <div class="rank-badge">${MEDALS[i]}</div>
+      <div class="rank-info">
+        <div class="rank-name" style="color:${p.color.main}">${p.avatar} ${p.name}</div>
+        <div class="rank-lv">Lv.${getLevel(p.score)} ／ 正解 ${p.correctCount}問</div>
+      </div>
+      <div class="rank-score">${p.score}pt</div>
+    </div>`).join('');
+  spawnConfetti(); spawnConfetti();
+}
+
+// ==================== EFFECTS ====================
+function spawnParticles(){
+  const cols=['#ffd700','#ff6b6b','#4dd0ff','#a0ff60','#ff88ff'];
+  for(let i=0;i<20;i++){
+    const el=document.createElement('div');
+    el.className='confetti';
+    el.style.cssText=`left:${30+rand(40)}%;top:${20+rand(30)}%;background:${randFrom(cols)};animation-duration:${0.7+Math.random()*0.8}s;animation-delay:${Math.random()*0.2}s;width:${6+rand(8)}px;height:${6+rand(8)}px;`;
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),2000);
+  }
+}
+function spawnConfetti(){
+  const cols=['#ffd700','#ff4455','#4dd0ff','#44ff88','#ff88ff','#ffaa44'];
+  for(let i=0;i<55;i++){
+    const el=document.createElement('div');
+    el.className='confetti';
+    el.style.cssText=`left:${rand(100)}%;top:0;background:${randFrom(cols)};animation-duration:${1.5+Math.random()*2}s;animation-delay:${Math.random()*1}s;width:${8+rand(8)}px;height:${8+rand(8)}px;border-radius:${rand(2)===0?'50%':'2px'};`;
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),4000);
+  }
+}
+function spawnFloatText(text, color){
+  const el=document.createElement('div');
+  el.className='float-text';
+  el.textContent=text;
+  el.style.cssText=`left:${35+rand(30)}%;top:40%;color:${color};`;
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),1500);
+}
+function showToast(msg){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const el=document.createElement('div');
+  el.className='toast';
+  el.textContent=msg;
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),3200);
+}
+</script>
+</body>
+</html>
